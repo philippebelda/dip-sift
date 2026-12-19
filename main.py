@@ -18,6 +18,7 @@ from tools import (
 
 # angle to the reference view (deg)from tools import load_nerf_synthetic, matcher
 POV_BINS = [0, 10, 20, 30, 40, 50]
+PHIS = range(0, 180, 45)  # same tilt directions for affine and projective
 
 IMAGE_IDS = [0, 20, 40, 60, 80]
 EPS = 3.0  # pixel tolerance for a correct match
@@ -185,7 +186,13 @@ def projective_tilt(img, theta, phi):
     L = np.array([[1, 0, -lo[0]], [0, 1, -lo[1]], [0, 0, 1]])
     H = L @ H
 
-    out = cv2.warpPerspective(img, H, size, borderValue=background(img))
+    # same anti-aliasing as affine_tilt
+    sigma = 0.8 * np.sqrt(1 / c**2 - 1)
+    blurred = directional_blur(img, sigma, phi)
+
+    out = cv2.warpPerspective(
+        blurred, H, size, flags=cv2.INTER_CUBIC, borderValue=background(img)
+    )
     return out, H
 
 
@@ -385,24 +392,24 @@ def main():
             curves[name] = sweep(det, refs[name], values, transform)
         return curves
 
-    scales = [0.25, 0.35, 0.5, 0.71, 1, 1.41, 2, 2.83, 4]
-    curves = run_sweep("scale", scales, lambda img, s: [scale_image(img, s)])
-    plot("Scale", scales, curves, logx=True)
+    # scales = [0.25, 0.35, 0.5, 0.71, 1, 1.41, 2, 2.83, 4]
+    # curves = run_sweep("scale", scales, lambda img, s: [scale_image(img, s)])
+    # plot("Scale", scales, curves, logx=True)
 
-    angles = list(range(0, 181, 15))
-    curves = run_sweep("rotation", angles, lambda img, a: [rotate_image(img, a)])
-    plot("Rotation (deg)", angles, curves)
+    # angles = list(range(0, 181, 15))
+    # curves = run_sweep("rotation", angles, lambda img, a: [rotate_image(img, a)])
+    # plot("Rotation (deg)", angles, curves)
 
     tilts = list(range(0, 71, 10))
     affine = run_sweep(
         "affine",
         tilts,
-        lambda img, t: [affine_tilt(img, t, phi) for phi in range(0, 180, 45)],
+        lambda img, t: [affine_tilt(img, t, phi) for phi in PHIS],
     )
     projective = run_sweep(
         "projective",
         tilts,
-        lambda img, t: [projective_tilt(img, t, phi) for phi in range(0, 360, 45)],
+        lambda img, t: [projective_tilt(img, t, phi) for phi in PHIS],
     )
     for name in detectors:  # one figure per detector
         plot(
@@ -411,13 +418,13 @@ def main():
             {"affine": affine[name], "projective": projective[name]},
         )
 
-    pov_curves = {}
-    for name, det in detectors.items():
-        det.label = "pov"
-        print(f"pov - {name}")
-        # the angles depend only on the poses, so they are the same for all detectors
-        mean_angles, pov_curves[name] = sweep_pov(det, scene, IMAGE_IDS, POV_BINS)
-    plot("NeRF point of view (deg)", mean_angles, pov_curves)
+    # pov_curves = {}
+    # for name, det in detectors.items():
+    #     det.label = "pov"
+    #     print(f"pov - {name}")
+    #     # the angles depend only on the poses, so they are the same for all detectors
+    #     mean_angles, pov_curves[name] = sweep_pov(det, scene, IMAGE_IDS, POV_BINS)
+    # plot("NeRF point of view (deg)", mean_angles, pov_curves)
 
     # DEBUG
     # for name, det in detectors.items():
