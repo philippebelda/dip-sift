@@ -9,8 +9,12 @@ import warnings
 from dataclasses import dataclass
 import cv2
 import numpy as np
-import config
 from tools import to_gray
+
+SIFT_PARAMS = dict(
+    nfeatures=0, nOctaveLayers=3, contrastThreshold=0.04, edgeThreshold=10, sigma=1.6
+)
+ORB_MAX_FEATURES = 2000
 
 
 @dataclass
@@ -60,11 +64,9 @@ class CVDetector:
     def __init__(self, name, **params):
         self.name = name
         if name == "sift":
-            self.det = cv2.SIFT_create(**{**config.SIFT_PARAMS, **params})
+            self.det = cv2.SIFT_create(**{**SIFT_PARAMS, **params})
         elif name == "orb":
-            self.det = cv2.ORB_create(
-                **{"nfeatures": config.ORB_MAX_FEATURES, **params}
-            )
+            self.det = cv2.ORB_create(**{"nfeatures": ORB_MAX_FEATURES, **params})
         elif name == "akaze":
             self.det = cv2.AKAZE_create(**params)
         elif name == "brisk":
@@ -300,7 +302,7 @@ def make_detector(backend="opencv", device="auto", **params):
             return KorniaSIFT(device, **params)
         case "pycolmap":
             # same SIFT parameters as OpenCV (unsupported ones are ignored)
-            return PycolmapSIFT(device, **{**config.SIFT_PARAMS, **params})
+            return PycolmapSIFT(device, **{**SIFT_PARAMS, **params})
         case "ref":
             return RefSIFT(**params)
         case _:
